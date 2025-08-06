@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Simple Code</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #1e1e1e;
+      color: #dcdcdc;
+      padding: 2rem;
+    }
+    textarea {
+      width: 100%;
+      height: 150px;
+      font-size: 1rem;
+      padding: 1rem;
+      border-radius: 10px;
+      background: #2b2b2b;
+      color: #f1f1f1;
+      border: none;
+      resize: vertical;
+    }
+    .result {
+      margin-top: 1.5rem;
+      background: #2b2b2b;
+      padding: 1rem;
+      border-radius: 10px;
+      box-shadow: 0 0 10px #000;
+    }
+    .result h3 {
+      margin-top: 0;
+      color: #70d47b;
+    }
+    button {
+      margin-top: 0.5rem;
+      padding: 0.5rem 1rem;
+      background-color: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+    .fail {
+      color: #ff6b6b;
+    }
+  </style>
+</head>
+<body>
+  <h2>🧠 Simple Code Web</h2>
+  <p>Creado por Erick Arellano</p>
+  <p>Pega cualquier texto codificado y trataremos de detectar y decodificar automáticamente:</p>
+  <textarea id="inputText" placeholder="Pega aquí el texto codificado..."></textarea>
+  <div id="results"></div>
+
+  <script>
+    const input = document.getElementById('inputText');
+    const results = document.getElementById('results');
+
+    input.addEventListener('input', () => {
+      const text = input.value.trim();
+      results.innerHTML = '';
+      if (!text) return;
+
+      const output = [];
+
+      // Base64
+      try {
+        const b64decoded = atob(text);
+        if (/^[\x00-\x7F]*$/.test(b64decoded)) {
+          output.push(`<div class="result"><h3>Base64:</h3><pre>${b64decoded}</pre></div>`);
+
+          // UTF-16LE check
+          const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+          const utf16 = new TextDecoder('utf-16le').decode(bytes);
+          if (/^[\x20-\x7E\s]+$/.test(utf16)) {
+            output.push(`<div class="result"><h3>Base64 + UTF-16LE:</h3><pre>${utf16}</pre></div>`);
+
+            if (utf16.includes('Invoke-WebRequest') || utf16.includes('Set-ItemProperty')) {
+              output.push(`<div class="result fail"><h3>⚠️ ¡Posible script PowerShell detectado!</h3><pre>${utf16}</pre></div>`);
+            }
+          }
+        }
+      } catch {}
+
+      // Hexadecimal
+      try {
+        if (/^[0-9a-fA-F]+$/.test(text) && text.length % 2 === 0) {
+          const hex = text.match(/.{1,2}/g).map(h => String.fromCharCode(parseInt(h, 16))).join('');
+          output.push(`<div class="result"><h3>Hexadecimal:</h3><pre>${hex}</pre></div>`);
+        }
+      } catch {}
+
+      // ROT13
+      try {
+        const rot13 = text.replace(/[a-zA-Z]/g, c =>
+          String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26)
+        );
+        if (/^[\x00-\x7F]*$/.test(rot13)) {
+          output.push(`<div class="result"><h3>ROT13:</h3><pre>${rot13}</pre></div>`);
+        }
+      } catch {}
+
+      // URL Decoding
+      try {
+        const urlDecoded = decodeURIComponent(text);
+        if (urlDecoded !== text) {
+          output.push(`<div class="result"><h3>URL Decoding:</h3><pre>${urlDecoded}</pre></div>`);
+        }
+      } catch {}
+
+      // HTML Entities
+      try {
+        const parser = new DOMParser();
+        const decoded = parser.parseFromString(`<!doctype html><body>${text}`, 'text/html').body.textContent;
+        if (decoded && decoded !== text) {
+          output.push(`<div class="result"><h3>HTML Entities:</h3><pre>${decoded}</pre></div>`);
+        }
+      } catch {}
+
+      // JWT (header.payload.signature)
+      try {
+        if (text.split('.').length === 3) {
+          const [header, payload] = text.split('.');
+          const decode = str => decodeURIComponent(escape(atob(str)));
+          output.push(`<div class="result"><h3>JWT Header:</h3><pre>${decode(header)}</pre></div>`);
+          output.push(`<div class="result"><h3>JWT Payload:</h3><pre>${decode(payload)}</pre></div>`);
+        }
+      } catch {}
+
+      if (output.length === 0) {
+        results.innerHTML = `<p class="fail">⚠️ No se detectó ninguna codificación reconocida.</p>`;
+      } else {
+        results.innerHTML = output.join('');
+      }
+    });
+  </script>
+</body>
+</html>
