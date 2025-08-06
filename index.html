@@ -1,143 +1,119 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <title>Simple Code</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SimpleCode</title>
   <style>
     body {
-      font-family: Arial, sans-serif;
-      background-color: #1e1e1e;
-      color: #dcdcdc;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       padding: 2rem;
+      background: #1e1e1e;
+      color: #f5f5f5;
+    }
+    h1 {
+      color: #00ffcc;
     }
     textarea {
       width: 100%;
       height: 150px;
       font-size: 1rem;
+      background-color: #2d2d2d;
+      color: #ffffff;
+      border: 1px solid #555;
       padding: 1rem;
-      border-radius: 10px;
-      background: #2b2b2b;
-      color: #f1f1f1;
-      border: none;
-      resize: vertical;
-    }
-    .result {
-      margin-top: 1.5rem;
-      background: #2b2b2b;
-      padding: 1rem;
-      border-radius: 10px;
-      box-shadow: 0 0 10px #000;
-    }
-    .result h3 {
-      margin-top: 0;
-      color: #70d47b;
+      border-radius: 6px;
     }
     button {
-      margin-top: 0.5rem;
+      margin-top: 1rem;
       padding: 0.5rem 1rem;
-      background-color: #4caf50;
-      color: white;
+      font-size: 1rem;
+      background-color: #00ffcc;
+      color: #000;
       border: none;
       border-radius: 5px;
       cursor: pointer;
     }
     button:hover {
-      background-color: #45a049;
+      background-color: #00ccaa;
     }
-    .fail {
-      color: #ff6b6b;
+    #result {
+      margin-top: 1rem;
+      background: #2d2d2d;
+      padding: 1rem;
+      border-radius: 5px;
+      border: 1px solid #444;
+    }
+    p strong {
+      color: #00ffcc;
     }
   </style>
 </head>
 <body>
-  <h2>🧠 Simple Code Web</h2>
-  <p>Creado por Erick Arellano</p>
-  <p>Pega cualquier texto codificado y trataremos de detectar y decodificar automáticamente:</p>
-  <textarea id="inputText" placeholder="Pega aquí el texto codificado..."></textarea>
-  <div id="results"></div>
-
+  <h1>Simple Code</h1>
+  <p>Pega un texto codificado y esta app intentará identificar su tipo automáticamente.<br>
+  Creado por <strong>Erick Alejandro Arellano Muñoz</strong>, Ingeniero en Telecomunicaciones y Ciberseguridad.</p>
+  <textarea id="input" placeholder="Pega el texto aquí..."></textarea>
+  <button onclick="decode()">Detectar</button>
+  <div id="result"></div>
   <script>
-    const input = document.getElementById('inputText');
-    const results = document.getElementById('results');
-
-    input.addEventListener('input', () => {
-      const text = input.value.trim();
-      results.innerHTML = '';
-      if (!text) return;
-
-      const output = [];
-
-      // Base64
+    function isBase64(str) {
       try {
-        const b64decoded = atob(text);
-        if (/^[\x00-\x7F]*$/.test(b64decoded)) {
-          output.push(`<div class="result"><h3>Base64:</h3><pre>${b64decoded}</pre></div>`);
-
-          // UTF-16LE check
-          const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
-          const utf16 = new TextDecoder('utf-16le').decode(bytes);
-          if (/^[\x20-\x7E\s]+$/.test(utf16)) {
-            output.push(`<div class="result"><h3>Base64 + UTF-16LE:</h3><pre>${utf16}</pre></div>`);
-
-            if (utf16.includes('Invoke-WebRequest') || utf16.includes('Set-ItemProperty')) {
-              output.push(`<div class="result fail"><h3>⚠️ ¡Posible script PowerShell detectado!</h3><pre>${utf16}</pre></div>`);
-            }
-          }
-        }
-      } catch {}
-
-      // Hexadecimal
-      try {
-        if (/^[0-9a-fA-F]+$/.test(text) && text.length % 2 === 0) {
-          const hex = text.match(/.{1,2}/g).map(h => String.fromCharCode(parseInt(h, 16))).join('');
-          output.push(`<div class="result"><h3>Hexadecimal:</h3><pre>${hex}</pre></div>`);
-        }
-      } catch {}
-
-      // ROT13
-      try {
-        const rot13 = text.replace(/[a-zA-Z]/g, c =>
-          String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26)
-        );
-        if (/^[\x00-\x7F]*$/.test(rot13)) {
-          output.push(`<div class="result"><h3>ROT13:</h3><pre>${rot13}</pre></div>`);
-        }
-      } catch {}
-
-      // URL Decoding
-      try {
-        const urlDecoded = decodeURIComponent(text);
-        if (urlDecoded !== text) {
-          output.push(`<div class="result"><h3>URL Decoding:</h3><pre>${urlDecoded}</pre></div>`);
-        }
-      } catch {}
-
-      // HTML Entities
-      try {
-        const parser = new DOMParser();
-        const decoded = parser.parseFromString(`<!doctype html><body>${text}`, 'text/html').body.textContent;
-        if (decoded && decoded !== text) {
-          output.push(`<div class="result"><h3>HTML Entities:</h3><pre>${decoded}</pre></div>`);
-        }
-      } catch {}
-
-      // JWT (header.payload.signature)
-      try {
-        if (text.split('.').length === 3) {
-          const [header, payload] = text.split('.');
-          const decode = str => decodeURIComponent(escape(atob(str)));
-          output.push(`<div class="result"><h3>JWT Header:</h3><pre>${decode(header)}</pre></div>`);
-          output.push(`<div class="result"><h3>JWT Payload:</h3><pre>${decode(payload)}</pre></div>`);
-        }
-      } catch {}
-
-      if (output.length === 0) {
-        results.innerHTML = `<p class="fail">⚠️ No se detectó ninguna codificación reconocida.</p>`;
-      } else {
-        results.innerHTML = output.join('');
+        const cleaned = str.replace(/\s+/g, '');
+        return btoa(atob(cleaned)) === cleaned;
+      } catch (err) {
+        return false;
       }
-    });
+    }
+
+    function isHex(str) {
+      return /^[0-9a-fA-F]+$/.test(str.replace(/\s+/g, '')) && str.length % 2 === 0;
+    }
+
+    function rot13(str) {
+      return str.replace(/[a-zA-Z]/g, function (c) {
+        return String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c = c.charCodeAt(0) + 13) ? c : c - 26);
+      });
+    }
+
+    function isROT13(str) {
+      const decoded = rot13(str);
+      return /[a-zA-Z]/.test(decoded);
+    }
+
+    function decode() {
+      const input = document.getElementById("input").value;
+      const cleanedInput = input.replace(/\s+/g, '');
+      const result = document.getElementById("result");
+      let output = "";
+
+      if (isBase64(cleanedInput)) {
+        try {
+          output += `<p><strong>Base64:</strong> ${atob(cleanedInput)}</p>`;
+        } catch (e) {
+          output += `<p><strong>Base64:</strong> válido pero no decodificable.</p>`;
+        }
+      }
+
+      if (isHex(cleanedInput)) {
+        try {
+          const hexDecoded = cleanedInput.match(/.{1,2}/g).map(byte => String.fromCharCode(parseInt(byte, 16))).join('');
+          output += `<p><strong>Hex:</strong> ${hexDecoded}</p>`;
+        } catch (e) {
+          output += `<p><strong>Hex:</strong> válido pero no decodificable.</p>`;
+        }
+      }
+
+      if (isROT13(input)) {
+        output += `<p><strong>ROT13:</strong> ${rot13(input)}</p>`;
+      }
+
+      if (!output) {
+        output = "<p>No se pudo determinar el tipo de codificación.</p>";
+      }
+
+      result.innerHTML = output;
+    }
   </script>
 </body>
 </html>
